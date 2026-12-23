@@ -43,6 +43,7 @@ export interface RepoSummary {
 }
 
 export interface ProfileData {
+  accountType?: "User" | "Organization";
   login: string;
   name: string | null;
   avatarUrl: string;
@@ -53,6 +54,9 @@ export interface ProfileData {
   followers: number;
   following: number;
   profileReadme: string | null;
+  profileReadmeRepo?: string | null;
+  profileReadmePath?: string | null;
+  profileReadmeRef?: string | null;
   pinnedRepos: RepoSummary[];
   repos: RepoSummary[];
 }

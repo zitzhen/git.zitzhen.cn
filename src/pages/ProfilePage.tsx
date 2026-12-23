@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { BookMarked, ExternalLink, Link2, MapPin, Users } from "lucide-react";
+import { BookMarked, Building2, ExternalLink, Link2, MapPin, Users } from "lucide-react";
 import type { ProfileData } from "../../shared/types";
 import { Layout } from "../components/Layout";
 import { MarkdownRenderer } from "../components/MarkdownRenderer";
@@ -63,100 +63,136 @@ export function ProfilePage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-7 items-start">
-            <aside className="flex flex-col gap-4">
-              <img
-                src={data.avatarUrl}
-                alt={data.login}
-                className="w-28 h-28 rounded-full border"
-                style={{ borderColor: "var(--border-default)" }}
-              />
-              <div>
-                <h1 className="text-2xl font-semibold leading-tight m-0">{data.name || data.login}</h1>
-                <div className="font-mono text-[15px] mt-0.5" style={{ color: "var(--fg-muted)" }}>
-                  @{data.login}
-                </div>
-              </div>
-              {data.bio && <p className="text-sm m-0">{data.bio}</p>}
+            {(() => {
+              const isOrg = data.accountType === "Organization";
+              const readmeRepo = data.profileReadmeRepo || (isOrg ? ".github" : data.login);
+              const readmePath = data.profileReadmePath || (isOrg ? "profile/README.md" : "README.md");
+              const readmeRef = data.profileReadmeRef || "main";
+              const readmeBaseDir = readmePath.includes("/") ? readmePath.slice(0, readmePath.lastIndexOf("/")) : "";
 
-              <div className="flex items-center gap-2 flex-wrap">
-                <a
-                  href={`https://github.com/${data.login}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="h-7 px-2.5 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 no-underline"
-                  style={{
-                    background: "var(--bg-surface)",
-                    borderColor: "var(--border-default)",
-                    color: "var(--fg-default)",
-                  }}
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>{t("viewOnGithub")}</span>
-                </a>
-                {data.profileReadme !== null && (
-                  <Link
-                    to={`/${encodeURIComponent(data.login)}/tree/main`}
-                    className="h-7 px-2.5 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 no-underline"
-                    style={{
-                      background: "var(--bg-surface)",
-                      borderColor: "var(--border-default)",
-                      color: "var(--fg-default)",
-                    }}
-                  >
-                    <span>Profile Repo</span>
-                  </Link>
-                )}
-              </div>
+              return (
+                <>
+                  <aside className="flex flex-col gap-4">
+                    <img
+                      src={data.avatarUrl}
+                      alt={data.login}
+                      className={isOrg ? "w-28 h-28 rounded-xl border" : "w-28 h-28 rounded-full border"}
+                      style={{ borderColor: "var(--border-default)" }}
+                    />
+                    <div>
+                      <h1 className="text-2xl font-semibold leading-tight m-0">{data.name || data.login}</h1>
+                      <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                        <span className="font-mono text-[15px]" style={{ color: "var(--fg-muted)" }}>
+                          @{data.login}
+                        </span>
+                        {isOrg && (
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-medium"
+                            style={{ borderColor: "var(--border-default)", color: "var(--fg-muted)" }}
+                          >
+                            <Building2 className="w-3 h-3" />
+                            <span>{t("organizationBadge")}</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    {data.bio && <p className="text-sm m-0">{data.bio}</p>}
 
-              <ul className="list-none m-0 p-0 flex flex-col gap-2 text-[13px]" style={{ color: "var(--fg-muted)" }}>
-                <li className="flex items-center gap-2">
-                  <Users className="w-4 h-4 shrink-0" />
-                  <span className="tabular-nums">
-                    {data.followers} followers · {data.following} following
-                  </span>
-                </li>
-                {data.location && (
-                  <li className="flex items-center gap-2">
-                    <MapPin className="w-4 h-4 shrink-0" />
-                    <span>{data.location}</span>
-                  </li>
-                )}
-                {data.websiteUrl && (
-                  <li className="flex items-center gap-2">
-                    <Link2 className="w-4 h-4 shrink-0" />
-                    <a
-                      href={data.websiteUrl.startsWith("http") ? data.websiteUrl : `https://${data.websiteUrl}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="truncate"
-                    >
-                      {data.websiteUrl.replace(/^https?:\/\//, "")}
-                    </a>
-                  </li>
-                )}
-              </ul>
-            </aside>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <a
+                        href={`https://github.com/${data.login}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="h-7 px-2.5 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 no-underline"
+                        style={{
+                          background: "var(--bg-surface)",
+                          borderColor: "var(--border-default)",
+                          color: "var(--fg-default)",
+                        }}
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>{t("viewOnGithub")}</span>
+                      </a>
+                      {data.profileReadme !== null && (
+                        <Link
+                          to={`/${encodeURIComponent(readmeRepo)}/tree/${encodeURIComponent(readmeRef)}`}
+                          className="h-7 px-2.5 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 no-underline"
+                          style={{
+                            background: "var(--bg-surface)",
+                            borderColor: "var(--border-default)",
+                            color: "var(--fg-default)",
+                          }}
+                        >
+                          <span>{isOrg ? ".github" : "Profile Repo"}</span>
+                        </Link>
+                      )}
+                    </div>
 
-            <section className="flex flex-col gap-6 min-w-0">
-              {data.profileReadme && (
-                <div
-                  className="rounded-lg border overflow-hidden"
-                  style={{ background: "var(--bg-canvas)", borderColor: "var(--border-default)" }}
-                >
-                  <div
-                    className="px-4 py-2.5 border-b flex items-center justify-between text-xs"
-                    style={{ background: "var(--bg-surface)", borderColor: "var(--border-muted)" }}
-                  >
-                    <span className="font-mono">
-                      {data.login} / <strong>README.md</strong>
-                    </span>
-                    <span style={{ color: "var(--fg-muted)" }}>Profile README</span>
-                  </div>
-                  <div className="p-5">
-                    <MarkdownRenderer content={data.profileReadme} repoName={data.login} refName="main" />
-                  </div>
-                </div>
-              )}
+                    <ul className="list-none m-0 p-0 flex flex-col gap-2 text-[13px]" style={{ color: "var(--fg-muted)" }}>
+                      {isOrg ? (
+                        <li className="flex items-center gap-2">
+                          <BookMarked className="w-4 h-4 shrink-0" />
+                          <span className="tabular-nums">
+                            {data.repos.length} {t("publicRepos")}
+                          </span>
+                        </li>
+                      ) : (
+                        <li className="flex items-center gap-2">
+                          <Users className="w-4 h-4 shrink-0" />
+                          <span className="tabular-nums">
+                            {data.followers} followers · {data.following} following
+                          </span>
+                        </li>
+                      )}
+                      {data.location && (
+                        <li className="flex items-center gap-2">
+                          <MapPin className="w-4 h-4 shrink-0" />
+                          <span>{data.location}</span>
+                        </li>
+                      )}
+                      {data.websiteUrl && (
+                        <li className="flex items-center gap-2">
+                          <Link2 className="w-4 h-4 shrink-0" />
+                          <a
+                            href={data.websiteUrl.startsWith("http") ? data.websiteUrl : `https://${data.websiteUrl}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="truncate"
+                          >
+                            {data.websiteUrl.replace(/^https?:\/\//, "")}
+                          </a>
+                        </li>
+                      )}
+                    </ul>
+                  </aside>
+
+                  <section className="flex flex-col gap-6 min-w-0">
+                    {data.profileReadme && (
+                      <div
+                        className="rounded-lg border overflow-hidden"
+                        style={{ background: "var(--bg-canvas)", borderColor: "var(--border-default)" }}
+                      >
+                        <div
+                          className="px-4 py-2.5 border-b flex items-center justify-between text-xs"
+                          style={{ background: "var(--bg-surface)", borderColor: "var(--border-muted)" }}
+                        >
+                          <span className="font-mono">
+                            {readmeRepo} / <strong>{readmePath}</strong>
+                          </span>
+                          <span style={{ color: "var(--fg-muted)" }}>
+                            {isOrg ? "Organization README" : "Profile README"}
+                          </span>
+                        </div>
+                        <div className="p-5">
+                          <MarkdownRenderer
+                            content={data.profileReadme}
+                            repoName={readmeRepo}
+                            refName={readmeRef}
+                            baseDir={readmeBaseDir}
+                          />
+                        </div>
+                      </div>
+                    )}
 
               <div>
                 <div className="flex items-center justify-between mb-3">
@@ -246,7 +282,10 @@ export function ProfilePage() {
                   ))}
                 </div>
               </div>
-            </section>
+                  </section>
+                </>
+              );
+            })()}
           </div>
         )}
       </main>

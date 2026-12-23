@@ -166,6 +166,7 @@ export interface GitHubGraphQLOptions {
   token?: string | null;
   cacheTtlSec?: number;
   bypassCache?: boolean;
+  allowPartialData?: boolean;
 }
 
 export async function githubGraphQL<T>(
@@ -213,7 +214,7 @@ export async function githubGraphQL<T>(
   }
 
   const payload = (await res.json()) as { data?: T; errors?: Array<{ message: string; type?: string }> };
-  if (payload.errors?.length) {
+  if (payload.errors?.length && !(options.allowPartialData && payload.data)) {
     const notFound = payload.errors.some((e) => e.type === "NOT_FOUND");
     throw new ApiError(notFound ? 404 : 422, payload.errors[0].message);
   }
