@@ -7,6 +7,77 @@ export const GITFLARE_USER_AGENT = "Gitflare/0.1 (Cloudflare Workers)";
 export const OWNER_NAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
 export const REPO_NAME_RE = /^[A-Za-z0-9._-]+$/;
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+export const DEFAULT_REPO_IMAGE_CACHE_PREFIX = "repo-cache";
+export const DEFAULT_REPO_IMAGE_CACHE_REVALIDATE_SECONDS = 3600; // 1 hour
+export const MIN_REPO_IMAGE_CACHE_MAX_BYTES = 64 * 1024; // 64 KB
+export const MAX_REPO_IMAGE_CACHE_MAX_BYTES = 20 * 1024 * 1024; // 20 MB
+
+export interface RepoImageCacheConfig {
+  enabled: boolean;
+  publicOrigin: string;
+  prefix: string;
+  maxBytes: number;
+  revalidateSeconds: number;
+  cacheGhAssets: boolean;
+}
+
+function parseEnvBoolean(value: string | boolean | undefined, defaultValue: boolean): boolean {
+  if (typeof value === "boolean") return value;
+  if (typeof value !== "string") return defaultValue;
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) return defaultValue;
+  if (["1", "true", "yes", "on"].includes(normalized)) return true;
+  if (["0", "false", "no", "off"].includes(normalized)) return false;
+  return defaultValue;
+}
+
+function parseEnvInt(
+  value: string | number | undefined,
+  defaultValue: number,
+  min: number,
+  max: number
+): number {
+  const num = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
+  if (!Number.isFinite(num)) return defaultValue;
+  return Math.min(max, Math.max(min, Math.floor(num)));
+}
+
+function sanitizeCachePrefix(raw: string | undefined): string {
+  const cleaned = (raw || "").trim().replace(/^\/+|\/+$/g, "");
+  if (!cleaned || cleaned.includes("..") || !/^[A-Za-z0-9/_-]+$/.test(cleaned)) {
+    return DEFAULT_REPO_IMAGE_CACHE_PREFIX;
+  }
+  return cleaned;
+}
+
+export function getRepoImageCacheConfig(env: AppEnv["Bindings"]): RepoImageCacheConfig {
+  const publicOrigin = getR2PublicOrigin(env);
+  const hasUsableBucket = Boolean(
+    env.UPLOADS &&
+      typeof env.UPLOADS.head === "function" &&
+      typeof env.UPLOADS.put === "function"
+  );
+  const enabledFlag = parseEnvBoolean(env.R2_REPO_IMAGE_CACHE, true);
+
+  return {
+    enabled: Boolean(hasUsableBucket && publicOrigin && enabledFlag),
+    publicOrigin,
+    prefix: sanitizeCachePrefix(env.R2_REPO_IMAGE_CACHE_PREFIX),
+    maxBytes: parseEnvInt(
+      env.R2_REPO_IMAGE_CACHE_MAX_BYTES,
+      MAX_UPLOAD_BYTES,
+      MIN_REPO_IMAGE_CACHE_MAX_BYTES,
+      MAX_REPO_IMAGE_CACHE_MAX_BYTES
+    ),
+    revalidateSeconds: parseEnvInt(
+      env.R2_REPO_IMAGE_CACHE_REVALIDATE_SECONDS,
+      DEFAULT_REPO_IMAGE_CACHE_REVALIDATE_SECONDS,
+      0,
+      30 * 24 * 3600
+    ),
+    cacheGhAssets: parseEnvBoolean(env.R2_REPO_IMAGE_CACHE_GH_ASSETS, true),
+  };
+}
 
 export class ApiError extends Error {
   status: number;
@@ -45,6 +116,7 @@ export function getR2PublicOrigin(env: AppEnv["Bindings"]): string {
 export function getSiteConfig(env: AppEnv["Bindings"]): SiteConfig {
   const owner = getOwner(env);
   const r2PublicOrigin = getR2PublicOrigin(env);
+  const imageCache = getRepoImageCacheConfig(env);
   return {
     owner,
     siteName: getSiteName(env),
@@ -57,6 +129,7 @@ export function getSiteConfig(env: AppEnv["Bindings"]): SiteConfig {
           env.SESSION_SECRET?.trim()
       ),
       uploads: Boolean(env.UPLOADS && r2PublicOrigin),
+      repoImageCache: imageCache.enabled,
       publicReadToken: Boolean(env.GITHUB_PUBLIC_READ_TOKEN?.trim()),
     },
   };

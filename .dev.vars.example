@@ -25,6 +25,13 @@ GITHUB_APP_CLIENT_SECRET=
 # Generate via: openssl rand -hex 32 (or `pnpm setup`)
 SESSION_SECRET=
 
-# [Optional · Image Uploads] Public custom domain connected to your Cloudflare R2 UPLOADS bucket
+# [Optional · Image Uploads & Repo Image Cache] Public custom domain connected to your Cloudflare R2 UPLOADS bucket
 # Example: https://assets.git.example.com
 R2_PUBLIC_ORIGIN=
+
+# [Optional · Repo Image Cache] Admin-tunable options (all take effect when UPLOADS + R2_PUBLIC_ORIGIN are configured)
+R2_REPO_IMAGE_CACHE=true
+R2_REPO_IMAGE_CACHE_PREFIX=repo-cache
+R2_REPO_IMAGE_CACHE_MAX_BYTES=5242880
+R2_REPO_IMAGE_CACHE_REVALIDATE_SECONDS=3600
+R2_REPO_IMAGE_CACHE_GH_ASSETS=true

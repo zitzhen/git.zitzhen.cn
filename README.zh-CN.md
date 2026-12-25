@@ -14,7 +14,7 @@
 - **GitHub App 登录与无状态加密会话**：AES-256-GCM 加密的 `HttpOnly` Cookie，内置 Refresh Token 自动静默续期，支持站内点亮/取消 Star。
 - **代码浏览与 README 增强**：Shiki 仅在浏览器端按需加载（纯 JS 引擎无 WASM，完全排除在 Worker Bundle 之外）、`#L10-L20` 行号锚点、README 相对路径图片自动重写至流式 Raw 代理、大文件/二进制文件降级预览。
 - **Issues & 同步 Pending PR Review**：支持新建 Issue、评论、Emoji Reaction、关闭/重开；PR 支持 Conversation / Commits / Files Changed、Unified & Split 双视图、单行/多行评论，以及与 `github.com` 实时同步的 **Pending Review**（增/改/删草稿、Resolve 线程、Submit / Discard）。
-- **Cloudflare R2 图床（可选）**：Issue / PR 编辑器支持拖拽、粘贴、选图上传至 R2，后端严格校验文件头 Magic Bytes（仅放行真实 PNG/JPEG/GIF/WebP ≤ 5MB，永久阻断 SVG/HTML）。
+- **Cloudflare R2 图床与仓库图片缓存（可选）**：Issue / PR 编辑器支持拖拽、粘贴、选图上传至 R2；同时自动在 R2 的 `repo-cache/` 前缀下缓存公开仓库与 README 中的图片（相对路径、本账号 GitHub 绝对图链及公开 `user-attachments`），在 SSR / 页面渲染层直接替换为 R2 公开访问链接，并在 `/raw` 路由命中时 `302` 跳转至 R2。后端严格校验文件头 Magic Bytes（仅放行真实 PNG/JPEG/GIF/WebP，默认 ≤ 5MB，永久阻断 SVG/HTML），可通过 `R2_REPO_IMAGE_CACHE_*` 变量灵活调优。
 - **内置开箱配置向导**：当 `GITHUB_OWNER` 尚未填写时，访问首页自动展示可视化 **配置向导页**（`/_setup`），实时检测各项能力就绪状态，并提供一键复制 Callback URL 与 Wrangler 部署命令。
 
 ---
@@ -28,7 +28,7 @@ Gitflare 支持优雅降级 —— 无需任何 Secret，**仅填写 `GITHUB_OWN
 | **1. 极速只读** | `GITHUB_OWNER` | 个人主页、代码浏览、Commits、Releases、边缘 SSR、只读 `git clone`（60 次/小时 API 额度） |
 | **2. 生产只读（推荐）** | + `GITHUB_PUBLIC_READ_TOKEN` | 匿名额度提升至 5,000 次/小时，并支持 GraphQL 置顶仓库 |
 | **3. 完整协作** | + GitHub App OAuth + `SESSION_SECRET` | GitHub 登录、Star、发 Issue/评论/Reaction、同步 PR Pending Review |
-| **4. R2 图床** | + R2 `UPLOADS` 绑定 + `R2_PUBLIC_ORIGIN` | Issue / PR Markdown 编辑器拖拽/粘贴上传图片 |
+| **4. R2 图床与图片缓存** | + R2 `UPLOADS` 绑定 + `R2_PUBLIC_ORIGIN` | Issue / PR 编辑器传图 + 公开仓库与 README 图片 R2 自动缓存及链接替换（支持 `R2_REPO_IMAGE_CACHE_*` 调参） |
 
 ---
 
@@ -73,7 +73,12 @@ pnpm dev
   "GITHUB_OWNER": "your-github-username",
   "SITE_NAME": "Gitflare",
   "APP_ORIGIN": "https://git.example.com",
-  "R2_PUBLIC_ORIGIN": "https://assets.example.com" // 不用 R2 时留空即可
+  "R2_PUBLIC_ORIGIN": "https://assets.example.com", // 不用 R2 时留空即可
+  "R2_REPO_IMAGE_CACHE": "true",                    // 是否开启仓库/README 图片 R2 缓存（"true" | "false"）
+  "R2_REPO_IMAGE_CACHE_PREFIX": "repo-cache",       // R2 缓存前缀（可单独配置 Lifecycle 过期清理）
+  "R2_REPO_IMAGE_CACHE_MAX_BYTES": "5242880",       // 单图最大缓存字节数（默认 5MB，范围 64KB~20MB）
+  "R2_REPO_IMAGE_CACHE_REVALIDATE_SECONDS": "3600", // 后台 ETag 校验最小间隔秒数（默认 1 小时，0 为仅随提交校验）
+  "R2_REPO_IMAGE_CACHE_GH_ASSETS": "true"           // 是否同时缓存 README 中的 GitHub 公开附件图链
 }
 ```
 

@@ -29,7 +29,17 @@
     // Optional: Public origin for CSRF & canonical URLs (defaults to request origin)
     "APP_ORIGIN": "https://git.zitzhen.cn",
     // Optional: Public custom domain bound to the R2 UPLOADS bucket (e.g. "https://assets.example.com")
-    "R2_PUBLIC_ORIGIN": "https://r2.git.zitzhen.cn"
+    "R2_PUBLIC_ORIGIN": "https://r2.git.zitzhen.cn",
+    // Optional: Enable R2 caching & link rewriting for public repo/README images ("true" | "false", requires UPLOADS + R2_PUBLIC_ORIGIN)
+    "R2_REPO_IMAGE_CACHE": "true",
+    // Optional: Key prefix in the UPLOADS R2 bucket for cached repo images (can be matched by an R2 Lifecycle Rule)
+    "R2_REPO_IMAGE_CACHE_PREFIX": "repo-cache",
+    // Optional: Maximum single image size in bytes eligible for R2 caching (default 5242880 = 5 MB, range 64 KB - 20 MB)
+    "R2_REPO_IMAGE_CACHE_MAX_BYTES": "5242880",
+    // Optional: Minimum seconds before background ETag revalidation of cached repo images (default 3600 = 1 hour, 0 disables time-based revalidation)
+    "R2_REPO_IMAGE_CACHE_REVALIDATE_SECONDS": "3600",
+    // Optional: Also cache public GitHub attachment images (user-attachments/assets & user-images.githubusercontent.com) in READMEs ("true" | "false")
+    "R2_REPO_IMAGE_CACHE_GH_ASSETS": "true"
   },
   "r2_buckets": [
     {

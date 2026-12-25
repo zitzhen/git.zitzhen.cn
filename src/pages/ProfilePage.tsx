@@ -189,6 +189,7 @@ export function ProfilePage() {
                             repoName={readmeRepo}
                             refName={readmeRef}
                             baseDir={readmeBaseDir}
+                            imageMap={data.profileReadmeImageMap}
                           />
                         </div>
                       </div>

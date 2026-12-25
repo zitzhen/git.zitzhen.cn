@@ -8,6 +8,7 @@ export interface SessionUser {
 export interface SiteFeatures {
   oauth: boolean;
   uploads: boolean;
+  repoImageCache: boolean;
   publicReadToken: boolean;
 }
 
@@ -57,6 +58,7 @@ export interface ProfileData {
   profileReadmeRepo?: string | null;
   profileReadmePath?: string | null;
   profileReadmeRef?: string | null;
+  profileReadmeImageMap?: Record<string, string>;
   pinnedRepos: RepoSummary[];
   repos: RepoSummary[];
 }
@@ -87,6 +89,7 @@ export interface TreeResponse {
     name: string;
     path: string;
     content: string;
+    imageMap?: Record<string, string>;
   } | null;
   latestCommit: CommitSummary | null;
 }
@@ -102,6 +105,7 @@ export interface BlobResponse {
   mimeHint: string;
   content: string | null;
   rawUrl: string;
+  cachedImageUrl?: string | null;
 }
 
 export interface CommitSummary {

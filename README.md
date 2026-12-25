@@ -14,7 +14,7 @@ A lightweight, self-hosted **Git portal deployed on Cloudflare Workers**, backed
 - **GitHub App OAuth & Stateless Sessions**: Encrypted `HttpOnly` AES-256-GCM session cookies with automatic refresh-token rotation and in-portal repository starring.
 - **Code Browser & Markdown**: Lazy client-only Shiki syntax highlighting (JavaScript regex engine, zero WASM, excluded from the Worker bundle), `#L10-L20` line anchors, relative README image rewriting to a streaming raw proxy, and graceful binary/large-file previews.
 - **Issues & Synced PR Pending Review**: Create issues, comment, add emoji reactions, close/reopen; inspect PR Conversation / Commits / Files Changed in Unified or Split diff views, add single-line or multi-line comments, and manage **Pending Reviews** synced live with `github.com` (add/edit/delete drafts, resolve threads, submit or discard).
-- **Cloudflare R2 Image Uploads (Optional)**: Drag, paste, or pick images directly inside Markdown editors. Server-side magic-byte inspection permits only real PNG, JPEG, GIF, and WebP files (≤ 5 MB) and permanently rejects SVG/HTML.
+- **Cloudflare R2 Image Uploads & Repo Image Cache (Optional)**: Drag, paste, or pick images directly inside Markdown editors, and automatically cache public repository/README images (relative paths, same-owner GitHub raw/blob URLs, and public `user-attachments`) into R2 under `repo-cache/`, rewriting rendered HTML/SSR `<img>` & `<picture><source>` URLs directly to R2 while redirecting `/raw` hits with HTTP 302. Server-side magic-byte inspection permits only real PNG, JPEG, GIF, and WebP files (≤ 5 MB by default) and permanently rejects SVG/HTML.
 - **Built-in Onboarding**: Deploying with an empty `GITHUB_OWNER` automatically serves an interactive **Setup Guide** (`/_setup`) showing live feature status and one-click copyable Callback URLs and Wrangler commands.
 
 ---
@@ -44,7 +44,7 @@ Gitflare degrades gracefully — you can launch a working read-only site in unde
 | **1. Minimal Read-Only** | `GITHUB_OWNER` | Profile, repo browser, commits, releases, edge SSR, read-only `git clone` (60 GitHub API req/hr) |
 | **2. Production Read-Only** | + `GITHUB_PUBLIC_READ_TOKEN` | Raises anonymous rate limit to 5,000 req/hr & enables GraphQL pinned repositories |
 | **3. Full Collaboration** | + GitHub App OAuth + `SESSION_SECRET` | Sign in with GitHub, Star repos, open/comment/react on Issues, synced PR Pending Reviews |
-| **4. Image Uploads** | + R2 `UPLOADS` bucket + `R2_PUBLIC_ORIGIN` | Drag/paste image uploads in Issue & PR Markdown editors |
+| **4. R2 Uploads & Image Cache** | + R2 `UPLOADS` bucket + `R2_PUBLIC_ORIGIN` | Drag/paste image uploads in Issue & PR editors + automatic R2 caching & link rewriting for public repo/README images |
 
 ---
 
@@ -157,6 +157,11 @@ pnpm deploy
 | `SITE_NAME` | `wrangler.jsonc` / `.dev.vars` | No | Brand name in header, footer, and `<title>` (default: `Gitflare`) |
 | `APP_ORIGIN` | `wrangler.jsonc` / `.dev.vars` | No | Canonical public origin for CSRF validation (defaults to request origin) |
 | `R2_PUBLIC_ORIGIN` | `wrangler.jsonc` / `.dev.vars` | No | Public domain serving your R2 `UPLOADS` bucket |
+| `R2_REPO_IMAGE_CACHE` | `wrangler.jsonc` / `.dev.vars` | No | Enable R2 caching & direct link rewriting for public repo/README images (`true` / `false`, default: `true` when R2 is configured) |
+| `R2_REPO_IMAGE_CACHE_PREFIX` | `wrangler.jsonc` / `.dev.vars` | No | Key prefix inside `UPLOADS` bucket for cached repo images (default: `repo-cache`; pairs well with an R2 Lifecycle Rule) |
+| `R2_REPO_IMAGE_CACHE_MAX_BYTES` | `wrangler.jsonc` / `.dev.vars` | No | Max single image size in bytes eligible for R2 caching (default: `5242880` = 5 MB, clamped to 64 KB–20 MB) |
+| `R2_REPO_IMAGE_CACHE_REVALIDATE_SECONDS` | `wrangler.jsonc` / `.dev.vars` | No | Min seconds before background ETag revalidation of cached repo images (default: `3600`, `0` disables time-based revalidation) |
+| `R2_REPO_IMAGE_CACHE_GH_ASSETS` | `wrangler.jsonc` / `.dev.vars` | No | Also cache public GitHub attachment images (`user-attachments/assets` & `user-images.githubusercontent.com`, default: `true`) |
 | `GITHUB_PUBLIC_READ_TOKEN` | Worker Secret / `.dev.vars` | Recommended | Fine-grained PAT (Public Repos read-only) for 5,000 req/hr anonymous browsing |
 | `GITHUB_APP_CLIENT_ID` | Worker Secret / `.dev.vars` | Optional | GitHub App OAuth Client ID |
 | `GITHUB_APP_CLIENT_SECRET` | Worker Secret / `.dev.vars` | Optional | GitHub App OAuth Client Secret |

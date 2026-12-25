@@ -3,6 +3,7 @@ import type { ProfileData, RepoSummary } from "../../shared/types";
 import { ApiError, GITFLARE_USER_AGENT, requireOwner } from "../lib/constants";
 import type { AppEnv } from "../lib/env";
 import { githubGraphQL, githubRest } from "../lib/github";
+import { resolveMarkdownImageMap } from "../lib/repo-image-cache";
 
 const profile = new Hono<AppEnv>();
 
@@ -50,7 +51,10 @@ const PROFILE_QUERY = `
         }
         profileRepo: repository(name: $login) {
           isPrivate
-          defaultBranchRef { name }
+          defaultBranchRef {
+            name
+            target { oid }
+          }
           object(expression: "HEAD:README.md") {
             ... on Blob { text }
           }
@@ -75,7 +79,10 @@ const PROFILE_QUERY = `
         }
         orgProfileRepo: repository(name: ".github") {
           isPrivate
-          defaultBranchRef { name }
+          defaultBranchRef {
+            name
+            target { oid }
+          }
           profileReadme: object(expression: "HEAD:profile/README.md") {
             ... on Blob { text }
           }
@@ -119,7 +126,7 @@ interface GqlUserOwner {
   repositories: { nodes: Array<GqlRepoNode | null> };
   profileRepo: {
     isPrivate: boolean;
-    defaultBranchRef: { name: string } | null;
+    defaultBranchRef: { name: string; target?: { oid?: string } | null } | null;
     object: { text?: string } | null;
   } | null;
 }
@@ -136,7 +143,7 @@ interface GqlOrgOwner {
   repositories: { nodes: Array<GqlRepoNode | null> };
   orgProfileRepo: {
     isPrivate: boolean;
-    defaultBranchRef: { name: string } | null;
+    defaultBranchRef: { name: string; target?: { oid?: string } | null } | null;
     profileReadme: { text?: string } | null;
     rootReadme: { text?: string } | null;
   } | null;
@@ -236,9 +243,11 @@ profile.get("/", async (c) => {
       let profileReadmeRepo: string | null = null;
       let profileReadmePath: string | null = null;
       let profileReadmeRef: string | null = null;
+      let profileReadmeImageMap: Record<string, string> | undefined;
 
       if (account.orgProfileRepo && !account.orgProfileRepo.isPrivate) {
         const ref = account.orgProfileRepo.defaultBranchRef?.name || "main";
+        const commitSha = account.orgProfileRepo.defaultBranchRef?.target?.oid ?? null;
         if (typeof account.orgProfileRepo.profileReadme?.text === "string") {
           profileReadme = account.orgProfileRepo.profileReadme.text;
           profileReadmeRepo = ".github";
@@ -249,6 +258,19 @@ profile.get("/", async (c) => {
           profileReadmeRepo = ".github";
           profileReadmePath = "README.md";
           profileReadmeRef = ref;
+        }
+        if (profileReadme && profileReadmeRepo && profileReadmePath && profileReadmeRef) {
+          const baseDir = profileReadmePath.includes("/")
+            ? profileReadmePath.slice(0, profileReadmePath.lastIndexOf("/"))
+            : "";
+          profileReadmeImageMap = await resolveMarkdownImageMap(c, {
+            owner: account.login,
+            repoName: profileReadmeRepo,
+            refName: profileReadmeRef,
+            baseDir,
+            content: profileReadme,
+            commitSha,
+          });
         }
       }
 
@@ -267,6 +289,7 @@ profile.get("/", async (c) => {
         profileReadmeRepo,
         profileReadmePath,
         profileReadmeRef,
+        ...(profileReadmeImageMap ? { profileReadmeImageMap } : {}),
         pinnedRepos,
         repos,
       };
@@ -275,6 +298,19 @@ profile.get("/", async (c) => {
 
     const hasUserReadme =
       account.profileRepo && !account.profileRepo.isPrivate && typeof account.profileRepo.object?.text === "string";
+    const userReadmeText = hasUserReadme ? (account.profileRepo?.object?.text ?? null) : null;
+    const userReadmeRef = hasUserReadme ? account.profileRepo?.defaultBranchRef?.name || "main" : null;
+    const userReadmeImageMap =
+      userReadmeText && userReadmeRef
+        ? await resolveMarkdownImageMap(c, {
+            owner: account.login,
+            repoName: account.login,
+            refName: userReadmeRef,
+            baseDir: "",
+            content: userReadmeText,
+            commitSha: account.profileRepo?.defaultBranchRef?.target?.oid ?? null,
+          })
+        : undefined;
 
     const result: ProfileData = {
       accountType: "User",
@@ -287,10 +323,11 @@ profile.get("/", async (c) => {
       company: account.company,
       followers: account.followers.totalCount,
       following: account.following.totalCount,
-      profileReadme: hasUserReadme ? (account.profileRepo?.object?.text ?? null) : null,
+      profileReadme: userReadmeText,
       profileReadmeRepo: hasUserReadme ? account.login : null,
       profileReadmePath: hasUserReadme ? "README.md" : null,
-      profileReadmeRef: hasUserReadme ? account.profileRepo?.defaultBranchRef?.name || "main" : null,
+      profileReadmeRef: userReadmeRef,
+      ...(userReadmeImageMap ? { profileReadmeImageMap: userReadmeImageMap } : {}),
       pinnedRepos,
       repos,
     };
@@ -329,6 +366,7 @@ profile.get("/", async (c) => {
     let profileReadmeRef: string | null = null;
 
     const dotGithub = repos.find((r) => r.name.toLowerCase() === ".github");
+    let profileReadmeImageMap: Record<string, string> | undefined;
     if (dotGithub) {
       const ref = dotGithub.defaultBranch || "main";
       const readmeText = await fetchRawTextOrNull(account.login, dotGithub.name, ref, "profile/README.md");
@@ -337,6 +375,13 @@ profile.get("/", async (c) => {
         profileReadmeRepo = dotGithub.name;
         profileReadmePath = "profile/README.md";
         profileReadmeRef = ref;
+        profileReadmeImageMap = await resolveMarkdownImageMap(c, {
+          owner: account.login,
+          repoName: dotGithub.name,
+          refName: ref,
+          baseDir: "profile",
+          content: readmeText,
+        });
       }
     }
 
@@ -355,6 +400,7 @@ profile.get("/", async (c) => {
       profileReadmeRepo,
       profileReadmePath,
       profileReadmeRef,
+      ...(profileReadmeImageMap ? { profileReadmeImageMap } : {}),
       pinnedRepos: repos.slice(0, 4),
       repos,
     };

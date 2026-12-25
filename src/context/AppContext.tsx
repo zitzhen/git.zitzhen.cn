@@ -13,6 +13,7 @@ const DEFAULT_SITE_CONFIG: SiteConfig = {
   features: {
     oauth: false,
     uploads: false,
+    repoImageCache: false,
     publicReadToken: false,
   },
 };

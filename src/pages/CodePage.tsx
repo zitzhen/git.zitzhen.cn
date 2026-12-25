@@ -337,6 +337,7 @@ export function CodePage({ mode }: { mode: "root" | "tree" | "blob" }) {
                     repoName={repo.name}
                     refName={ref}
                     baseDir={path}
+                    imageMap={treeData.readme.imageMap}
                   />
                 </div>
               </div>
@@ -396,7 +397,7 @@ export function CodePage({ mode }: { mode: "root" | "tree" | "blob" }) {
             {blobData.mimeHint.startsWith("image/") ? (
               <div className="p-6 flex justify-center" style={{ background: "var(--bg-surface)" }}>
                 <img
-                  src={blobData.rawUrl}
+                  src={blobData.cachedImageUrl || blobData.rawUrl}
                   alt={blobData.name}
                   className="max-w-full max-h-[540px] rounded border"
                   style={{ borderColor: "var(--border-default)" }}

@@ -22,6 +22,7 @@ const MOCK_SITE = {
   features: {
     oauth: false,
     uploads: true,
+    repoImageCache: false,
     publicReadToken: false,
   },
 };
@@ -198,6 +199,7 @@ describe("SSR renderer, SEO tags, and routing guards", () => {
       features: {
         oauth: false,
         uploads: true,
+        repoImageCache: false,
         publicReadToken: true,
       },
     });

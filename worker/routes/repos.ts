@@ -16,6 +16,11 @@ import {
   githubRest,
   requireUserToken,
 } from "../lib/github";
+import {
+  handleCachedRawRepoImage,
+  resolveBlobCachedImageUrl,
+  resolveMarkdownImageMap,
+} from "../lib/repo-image-cache";
 
 const repos = new Hono<AppEnv>();
 
@@ -193,10 +198,20 @@ repos.get("/:repo/tree", async (c) => {
         { cacheTtlSec: 60 }
       );
       if (readmeBlob.content && readmeBlob.encoding === "base64") {
+        const readmeContent = decodeBase64Utf8(readmeBlob.content);
+        const imageMap = await resolveMarkdownImageMap(c, {
+          owner,
+          repoName,
+          refName: ref,
+          baseDir: path,
+          content: readmeContent,
+          commitSha: commits[0]?.sha ?? null,
+        });
         readme = {
           name: readmeItem.name,
           path: readmeItem.path,
-          content: decodeBase64Utf8(readmeBlob.content),
+          content: readmeContent,
+          ...(imageMap ? { imageMap } : {}),
         };
       }
     } catch {
@@ -249,6 +264,14 @@ repos.get("/:repo/blob", async (c) => {
   }
 
   const rawUrl = `/api/repos/${encodeURIComponent(repoName)}/raw/${encodeURIComponent(ref)}/${encodedPath}`;
+  const cachedImageUrl = mimeHint.startsWith("image/")
+    ? await resolveBlobCachedImageUrl(c, {
+        owner,
+        repoName,
+        ref,
+        path: item.path,
+      })
+    : null;
 
   const result: BlobResponse = {
     ref,
@@ -261,6 +284,7 @@ repos.get("/:repo/blob", async (c) => {
     mimeHint,
     content,
     rawUrl,
+    ...(cachedImageUrl ? { cachedImageUrl } : {}),
   };
   return c.json(result);
 });
@@ -270,7 +294,7 @@ repos.get("/:repo/raw/:ref/:path{.+}", async (c) => {
   const owner = requireOwner(c.env);
   const repoName = validateRepoName(c.req.param("repo"));
   const ref = c.req.param("ref");
-  const filePath = c.req.param("path");
+  const filePath = (c.req.param("path") || "").replace(/^\/+/, "");
 
   if (!ref || !filePath || filePath.includes("..")) {
     throw new ApiError(400, "Invalid raw file path");
@@ -278,6 +302,15 @@ repos.get("/:repo/raw/:ref/:path{.+}", async (c) => {
 
   // Strictly verify repository is public first
   await ensurePublicRepo(c, repoName);
+
+  // Plan B: R2 cache hit -> 302 to R2 public URL; cache miss -> fetch, validate, cache & return
+  const cachedRes = await handleCachedRawRepoImage(c, {
+    owner,
+    repoName,
+    ref,
+    filePath,
+  });
+  if (cachedRes) return cachedRes;
 
   const encodedPath = filePath.split("/").map(encodeURIComponent).join("/");
   const upstreamUrl = `https://raw.githubusercontent.com/${owner}/${repoName}/${encodeURIComponent(ref)}/${encodedPath}`;

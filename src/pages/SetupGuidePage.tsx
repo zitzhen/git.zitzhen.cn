@@ -111,14 +111,16 @@ export function SetupGuidePage() {
       done: site.features.uploads,
       badge: isZh ? "可选 · 图床" : "Optional · Uploads",
       icon: <ImagePlus className="w-4 h-4" />,
-      title: isZh ? "4. 绑定 Cloudflare R2 图片上传 (UPLOADS + R2_PUBLIC_ORIGIN)" : "4. Enable Cloudflare R2 Image Uploads (UPLOADS + R2_PUBLIC_ORIGIN)",
+      title: isZh
+        ? "4. 绑定 Cloudflare R2 图床与仓库图片缓存 (UPLOADS + R2_PUBLIC_ORIGIN)"
+        : "4. Enable Cloudflare R2 Uploads & Repo Image Cache (UPLOADS + R2_PUBLIC_ORIGIN)",
       detail: site.features.uploads
         ? isZh
-          ? `R2 图床已启用，公开域名：${site.r2PublicOrigin}`
-          : `R2 uploads enabled via ${site.r2PublicOrigin}.`
+          ? `R2 已启用，公开域名：${site.r2PublicOrigin}（仓库/README 图片缓存：${site.features.repoImageCache ? "已开启" : "已通过 R2_REPO_IMAGE_CACHE 关闭"}）。`
+          : `R2 enabled via ${site.r2PublicOrigin} (repo/README image cache: ${site.features.repoImageCache ? "active" : "disabled via R2_REPO_IMAGE_CACHE"}).`
         : isZh
-        ? "开启后可在 Issue / PR 编辑器中拖拽或粘贴上传图片（后端强制校验 PNG/JPG/GIF/WebP Magic Bytes，屏蔽 SVG）。未开启时编辑器会自动优雅降级。"
-        : "Enables drag-and-drop image uploads in Issue & PR editors with strict PNG/JPG/GIF/WebP magic-byte verification (SVG blocked). Gracefully disabled when unconfigured.",
+        ? "开启后支持 Issue / PR 拖拽粘贴传图，并自动在 R2 中缓存公开仓库与 README 的 PNG/JPG/GIF/WebP 图片、将页面链接替换为 R2 直链（永久拦截 SVG，可通过 R2_REPO_IMAGE_CACHE_* 参数调优）。"
+        : "Enables drag-and-drop Issue/PR image uploads and automatic R2 caching & direct link rewriting for public repo/README PNG/JPG/GIF/WebP images (SVG blocked; tunable via R2_REPO_IMAGE_CACHE_* vars).",
       snippet: "npx wrangler r2 bucket create gitflare-uploads",
     },
   ];
