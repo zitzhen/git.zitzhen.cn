@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import type {
   CommitFileChange,
   CommitSummary,
@@ -19,12 +19,43 @@ import {
 
 const pulls = new Hono<AppEnv>();
 
+/**
+ * Archived PRs are only visible to users with triage+ on GitHub. The shared
+ * GITHUB_PUBLIC_READ_TOKEN belongs to the admin, so GitHub returns archived PRs
+ * to it; they must never be served to anonymous visitors. Returns the set of
+ * archived PR numbers among `numbers` (empty when the viewer uses their own token,
+ * since GitHub itself enforces visibility for them).
+ */
+async function findArchivedPulls(
+  c: Context<AppEnv>,
+  owner: string,
+  repoName: string,
+  numbers: number[]
+): Promise<Set<number>> {
+  const archived = new Set<number>();
+  if (c.get("session")?.accessToken || numbers.length === 0) return archived;
+  const fields = numbers.map((n) => `p${n}: pullRequest(number: ${Number(n)}) { number isArchived }`).join("\n");
+  const data = await githubGraphQL<{
+    repository: Record<string, { number: number; isArchived: boolean } | null> | null;
+  }>(
+    c,
+    `query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { ${fields} } }`,
+    { owner, repo: repoName },
+    { cacheTtlSec: 20, allowPartialData: true }
+  );
+  for (const pr of Object.values(data.repository ?? {})) {
+    if (pr?.isArchived) archived.add(pr.number);
+  }
+  return archived;
+}
+
 const PULL_DETAIL_QUERY = `
   query PullRequestDetail($owner: String!, $repo: String!, $number: Int!) {
     repository(owner: $owner, name: $repo) {
       isPrivate
       pullRequest(number: $number) {
         id
+        isArchived
         number
         title
         body
@@ -132,7 +163,8 @@ pulls.get("/:repo/pulls", async (c) => {
     cacheTtlSec: 20,
   });
 
-  const list: PullSummary[] = raw.map((pr) => ({
+  const archived = await findArchivedPulls(c, owner, repoName, raw.map((pr) => pr.number));
+  const list: PullSummary[] = raw.filter((pr) => !archived.has(pr.number)).map((pr) => ({
     number: pr.number,
     title: pr.title,
     state: pr.merged_at ? "merged" : pr.state,
@@ -162,6 +194,7 @@ pulls.get("/:repo/pulls/:number", async (c) => {
       isPrivate: boolean;
       pullRequest: {
         id: string;
+        isArchived: boolean;
         number: number;
         title: string;
         body: string;
@@ -233,7 +266,7 @@ pulls.get("/:repo/pulls/:number", async (c) => {
 
   assertPublicRepoObject(data.repository);
   const pr = data.repository?.pullRequest;
-  if (!pr) throw new ApiError(404, "Pull request not found");
+  if (!pr || (pr.isArchived && !c.get("session")?.accessToken)) throw new ApiError(404, "Pull request not found");
 
   const viewerLogin = c.get("session")?.user.login;
   const pendingReview = viewerLogin
@@ -342,6 +375,7 @@ pulls.get("/:repo/pulls/:number/files", async (c) => {
   const num = Number(c.req.param("number"));
   if (!Number.isInteger(num) || num <= 0) throw new ApiError(400, "Invalid pull request number");
   await ensurePublicRepo(c, repoName);
+  if ((await findArchivedPulls(c, owner, repoName, [num])).has(num)) throw new ApiError(404, "Pull request not found");
 
   const rawFiles = await githubRest<
     Array<{
