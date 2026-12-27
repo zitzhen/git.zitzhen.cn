@@ -19,6 +19,23 @@ import { getSiteConfig, REPO_NAME_RE } from "../lib/constants";
 import type { AppEnv } from "../lib/env";
 import { parseCookieHeader, resolveSession } from "../lib/session";
 
+const ROBOTS_TXT = [
+  "# Disallow crawling repository file blob pages (/*/blob/*) by default.",
+  "# Googlebot crawls individual source files very aggressively, which can quickly",
+  "# exhaust Cloudflare Workers request quotas for self-hosted deployments, so this",
+  "# is pre-restricted upstream.",
+  "#",
+  "# 默认限制所有爬虫抓取仓库文件详情页（/*/blob/*）：",
+  "# Google 爬虫抓取极为激进，部分使用者的 Cloudflare Workers 额度已接近耗尽，",
+  "# 因此在上游预设限制以保护额度。",
+  "",
+  "User-agent: *",
+  "Allow: /",
+  "Disallow: /api/",
+  "Disallow: /*/blob/*",
+  "",
+].join("\n");
+
 const REPO_SUBROUTES = new Set(["tree", "blob", "commits", "commit", "issues", "pulls", "pull", "releases"]);
 
 const FALLBACK_TEMPLATE = `<!doctype html>
@@ -138,7 +155,7 @@ export async function handleSsrRequest(
 
   // Serve clean robots.txt for search engines
   if (pathname === "/robots.txt") {
-    return c.text("User-agent: *\nAllow: /\nDisallow: /api/\n", 200, {
+    return c.text(ROBOTS_TXT, 200, {
       "Cache-Control": "public, max-age=3600",
     });
   }

@@ -152,12 +152,15 @@ describe("SSR renderer, SEO tags, and routing guards", () => {
     expect(res.headers.get("location")).toBe("/hello-world/pull/4");
   });
 
-  it("serves robots.txt allowing public crawling and disallowing /api/", async () => {
+  it("serves robots.txt allowing public crawling while disallowing /api/ and /*/blob/*", async () => {
     const res = await app.request("https://gitflare.example/robots.txt", { method: "GET" }, MOCK_ENV);
     expect(res.status).toBe(200);
     const body = await res.text();
+    expect(body).toContain("User-agent: *");
     expect(body).toContain("Allow: /");
     expect(body).toContain("Disallow: /api/");
+    expect(body).toContain("Disallow: /*/blob/*");
+    expect(body).toContain("Google");
   });
 
   it("renders the first-run setup guide with no-store when GITHUB_OWNER is not configured", async () => {

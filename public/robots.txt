@@ -1,0 +1,13 @@
+# Disallow crawling repository file blob pages (/*/blob/*) by default.
+# Googlebot crawls individual source files very aggressively, which can quickly
+# exhaust Cloudflare Workers request quotas for self-hosted deployments, so this
+# is pre-restricted upstream.
+#
+# 默认限制所有爬虫抓取仓库文件详情页（/*/blob/*）：
+# Google 爬虫抓取极为激进，部分使用者的 Cloudflare Workers 额度已接近耗尽，
+# 因此在上游预设限制以保护额度。
+
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /*/blob/*
